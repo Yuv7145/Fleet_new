@@ -160,24 +160,30 @@ def run_pipeline() -> dict:
             mart.to_parquet(DATA / "gold" / "fact_trips.parquet", index=False)
             result["gold"] = {"fuel_alerts": len(alerts), "high_risk_trucks": int(mri.dispatch_blocked.sum()) if not mri.empty else 0, "trip_rows": len(mart), "fleet_cost_per_mile": float(cost.observed_cost.sum() / cost.total_miles.sum()) if cost.total_miles.sum() else None}
 
-        # A local DuckDB catalog provides ACID transactions for analytical querying over Parquet layers.
-        db = duckdb.connect(str(DATA / "fleetpulse.duckdb"))
-        try:
-            db.execute("BEGIN TRANSACTION")
-            for layer in ("bronze", "silver", "gold"):
-                for file in (DATA / layer).glob("*.parquet"):
-                    table = f"{layer}_{file.stem}"
-                    escaped = str(file).replace("'", "''")
-                    db.execute(f"CREATE OR REPLACE TABLE {table} AS SELECT * FROM read_parquet('{escaped}')")
-            db.execute("CREATE TABLE IF NOT EXISTS pipeline_runs (run_id VARCHAR, started_at TIMESTAMPTZ, finished_at TIMESTAMPTZ, status VARCHAR, records BIGINT, details JSON)")
+        # The dashboard serves Parquet directly. Skip catalog writes in hosted app
+        # workers, where concurrent Streamlit sessions can race on embedded DuckDB DDL.
+        if os.getenv("FLEETPULSE_SKIP_DUCKDB", "0") != "1":
+            db = duckdb.connect(str(DATA / "fleetpulse.duckdb"))
+            try:
+                db.execute("BEGIN TRANSACTION")
+                for layer in ("bronze", "silver", "gold"):
+                    for file in (DATA / layer).glob("*.parquet"):
+                        table = f"{layer}_{file.stem}"
+                        escaped = str(file).replace("'", "''")
+                        db.execute(f"CREATE OR REPLACE TABLE {table} AS SELECT * FROM read_parquet('{escaped}')")
+                db.execute("CREATE TABLE IF NOT EXISTS pipeline_runs (run_id VARCHAR, started_at TIMESTAMPTZ, finished_at TIMESTAMPTZ, status VARCHAR, records BIGINT, details JSON)")
+                result["status"] = "success"
+                result["finished_at"] = datetime.now(timezone.utc).isoformat()
+                result["duration_seconds"] = round(time.perf_counter() - start, 3)
+                total = sum(t["source_rows"] for t in result["tables"].values())
+                db.execute("INSERT INTO pipeline_runs VALUES (?, ?, ?, ?, ?, ?)", [run_id, started, result["finished_at"], result["status"], total, json.dumps(result)])
+                db.execute("COMMIT")
+            finally:
+                db.close()
+        else:
             result["status"] = "success"
             result["finished_at"] = datetime.now(timezone.utc).isoformat()
             result["duration_seconds"] = round(time.perf_counter() - start, 3)
-            total = sum(t["source_rows"] for t in result["tables"].values())
-            db.execute("INSERT INTO pipeline_runs VALUES (?, ?, ?, ?, ?, ?)", [run_id, started, result["finished_at"], result["status"], total, json.dumps(result)])
-            db.execute("COMMIT")
-        finally:
-            db.close()
     except Exception as exc:
         result["status"] = "failed"
         result["errors"].append(f"{type(exc).__name__}: {exc}")

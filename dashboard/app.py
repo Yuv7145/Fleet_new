@@ -1,4 +1,5 @@
 from pathlib import Path
+import os
 import sys
 
 import pandas as pd
@@ -7,6 +8,9 @@ import streamlit as st
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "src"))
+# Streamlit serves the Parquet outputs directly; the hosted worker does not need
+# an embedded DuckDB catalog and multiple sessions may initialize concurrently.
+os.environ.setdefault("FLEETPULSE_SKIP_DUCKDB", "1")
 DATA = ROOT / "data" / "gold"
 st.set_page_config(page_title="FleetPulse", page_icon="🚚", layout="wide")
 st.title("FleetPulse | Fleet operations")
