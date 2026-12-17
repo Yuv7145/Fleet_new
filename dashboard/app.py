@@ -55,12 +55,12 @@ left, right = st.columns(2)
 if "dispatch_date" in trips:
     trips["dispatch_date"] = pd.to_datetime(trips["dispatch_date"], errors="coerce")
     by_month = trips.dropna(subset=["dispatch_date"]).assign(month=lambda df: df.dispatch_date.dt.to_period("M").astype(str)).groupby("month", as_index=False).agg(trips=("trip_id", "count"), miles=("actual_distance_miles", "sum"))
-    left.plotly_chart(px.line(by_month, x="month", y="trips", title="Trips by month"), use_container_width=True)
+    left.plotly_chart(px.line(by_month, x="month", y="trips", title="Trips by month"), width="stretch")
 if not risk.empty:
-    right.plotly_chart(px.histogram(risk, x="mri_score", color="dispatch_blocked", title="Truck maintenance risk index"), use_container_width=True)
+    right.plotly_chart(px.histogram(risk, x="mri_score", color="dispatch_blocked", title="Truck maintenance risk index"), width="stretch")
 if not cost.empty:
-    st.plotly_chart(px.bar(cost.sort_values("cost_per_mile", ascending=False).head(20), x="truck_id", y="cost_per_mile", title="Top 20 trucks by observed fuel and maintenance cost per mile"), use_container_width=True)
+    st.plotly_chart(px.bar(cost.sort_values("cost_per_mile", ascending=False).head(20), x="truck_id", y="cost_per_mile", title="Top 20 trucks by observed fuel and maintenance cost per mile"), width="stretch")
 st.subheader("Fuel anomaly queue")
-st.dataframe(alerts.head(500), use_container_width=True)
+st.dataframe(alerts.head(500), width="stretch")
 st.subheader("Maintenance risk by truck")
-st.dataframe(risk.sort_values("mri_score", ascending=False), use_container_width=True)
+st.dataframe(risk.sort_values("mri_score", ascending=False), width="stretch")

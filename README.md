@@ -41,6 +41,10 @@ Open the URL printed by Streamlit, usually `http://localhost:8501`. Run `python 
 
 For a guided end-to-end demo with rerun/idempotency checks, run `python scripts/demo.py`. See `docs/DEMO_GUIDE.md` for expected results and dashboard walkthrough.
 
+## Hosted dashboard
+
+The Streamlit Community Cloud app is live at [fleetpulse-fleetnew.streamlit.app](https://fleetpulse-fleetnew.streamlit.app/), deployed from `Yuv7145/Fleet_new` on `main`. The hosted app builds its Parquet analytics on first launch and serves them directly; the local DuckDB catalog remains available when running the pipeline outside Streamlit.
+
 ## Business rules
 
 Fuel flags include trip MPG below 5.2, refuels over the truck tank capacity (falling back to 300 gallons), and odometer changes below zero or above 1,500 miles when odometer data exists. The supplied fuel table has no odometer-reading column, so the odometer rule remains dormant until an odometer source is added.
