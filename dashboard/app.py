@@ -17,8 +17,25 @@ alerts_path = DATA / "fuel_anomalies.parquet"
 risk_path = DATA / "maintenance_risk.parquet"
 cost_path = DATA / "cost_per_mile.parquet"
 if not trips_path.exists():
-    st.info("Run `python scripts/run_pipeline.py` to build the analytics layers.")
-    st.stop()
+    st.info("First launch: preparing the analytics layers from the included fleet data. This usually takes a few seconds.")
+    with st.spinner("Building Bronze, Silver, and Gold data..."):
+        from fleetpulse.pipeline import run_pipeline
+        initial_run = run_pipeline()
+    if initial_run["status"] != "success":
+        st.error("Initial data preparation failed. See the run report under data/reports/latest.json.")
+        st.stop()
+    st.rerun()
+
+with st.sidebar:
+    st.header("Data controls")
+    if st.button("Refresh analytics", help="Rerun the batch pipeline from the committed source CSVs"):
+        from fleetpulse.pipeline import run_pipeline
+        with st.spinner("Refreshing fleet analytics..."):
+            refresh_run = run_pipeline()
+        if refresh_run["status"] == "success":
+            st.success("Analytics refreshed")
+            st.rerun()
+        st.error("Refresh failed. See the latest pipeline report.")
 trips = pd.read_parquet(trips_path)
 alerts = pd.read_parquet(alerts_path) if alerts_path.exists() else pd.DataFrame()
 risk = pd.read_parquet(risk_path) if risk_path.exists() else pd.DataFrame()
